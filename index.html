@@ -238,6 +238,22 @@ body.selon main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .fchk{display:flex;flex-wrap:wrap;gap:6px;min-height:28px;margin:2px 0 4px}
 .gadd{position:relative;overflow:hidden;border:0;background:var(--soft);color:var(--accent);border-radius:999px;min-height:36px;padding:0 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex:none}
 .gh{gap:10px}
+.row.it.selm{display:flex;align-items:flex-start;gap:12px;border-radius:14px;transition:background .18s}
+.row.it.selm .it-l{flex:1;min-width:0}
+.row.it.selm{box-sizing:border-box;width:100%;margin:0;padding:12px 8px}
+.row.it.selm.picked{background:var(--soft)}
+.ck{flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;border:2px solid var(--muted);transition:background .15s,border-color .15s;position:relative}
+.row.it.picked .ck{background:var(--accent);border-color:var(--accent)}
+.row.it.picked .ck::after{content:'';position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid var(--on-accent,#fff);border-width:0 2px 2px 0;transform:rotate(45deg)}
+#selbar{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:19;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:10px 12px 12px;box-shadow:0 8px 28px rgba(0,0,0,.18);animation:sbIn .22s ease-out}
+@keyframes sbIn{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.sb-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}.sb-top b{flex:1;font-size:16px}
+.sb-x{border:0;background:var(--soft);color:var(--text);width:36px;height:36px;border-radius:50%;font:inherit;font-size:15px;cursor:pointer}
+.sb-acts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.sb-acts button{border:0;border-radius:14px;min-height:46px;background:var(--soft);color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:4px 6px}
+.sb-acts button.del{background:#fde2e2;color:var(--danger)}:root[data-theme=dark] .sb-acts button.del{background:#3b1515;color:#fca5a5}
+.sb-acts button:disabled{opacity:.45}
+html.mk-sel .mk-tabs,html.mk-sel #tabs{opacity:0!important;pointer-events:none!important;transition:opacity .2s}
 .bhd{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 6px}
 .blist{border:1px solid var(--line);border-radius:16px;max-height:44vh;overflow:auto;overscroll-behavior:contain}
 .brow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--line);margin:0;cursor:pointer;font-weight:400}
@@ -1749,18 +1765,19 @@ function vList(){
     if(it.m!==lastM){
       if(open)h+='</section>';
       const m=mainOf(it.m);
-      h+='<section class="card grp" data-m="'+esc(it.m)+'"><div class="gh"><div><b>'+esc(m.n)+'</b><small>'+(it.m===OT?'No group code':'XX'+esc(it.m)+MZ)+'</small></div><button class="gadd" data-a="'+(it.m===OT?'freeitem':'bulkadd')+'" data-m="'+esc(it.m)+'" aria-label="Add to this group">+ Add</button></div>';
+      h+='<section class="card grp" data-m="'+esc(it.m)+'"><div class="gh"><div><b>'+esc(m.n)+'</b><small>'+(it.m===OT?'No group code':'XX'+esc(it.m)+MZ)+'</small></div>'+(sel?'<button class="gadd" data-a="selgrp" data-m="'+esc(it.m)+'">'+(P.items.filter(x=>x.m===it.m).every(x=>sel.has(x.id))?'Clear':'Select all')+'</button>':'<button class="gadd" data-a="'+(it.m===OT?'freeitem':'bulkadd')+'" data-m="'+esc(it.m)+'" aria-label="Add to this group">+ Add</button>')+'</div>';
       open=true;lastM=it.m;lastS=null;
     }
     const same=it.s===lastS&&it.s!==FREE;lastS=it.s;
     const chk=checkOf(it,P);
-    h+='<button class="row it'+(same?' cont':'')+'" data-a="edititem" data-id="'+it.id+'">'+
+    h+='<button class="row it'+(same?' cont':'')+(sel?' selm'+(sel.has(it.id)?' picked':''):'')+'" data-a="edititem" data-id="'+it.id+'">'+(sel?'<span class="ck" aria-hidden="true"></span>':'')+
       '<span class="it-l">'+(same?'<span class="it-s muted">↳ same sub-group</span>':'<span class="it-s">'+esc(subLabel(it))+'<small>'+esc(subCode(it))+'</small></span>')+
       '<span class="it-c">'+esc(it.code||'—')+'<em>Sheet '+esc(it.sheet||'—')+'</em></span>'+(it.cs?'<span class="tag cs">Case: '+esc(it.cs)+'</span>':'')+
       '<span class="it-t">'+srcTag(it.code,P)+lineTag(it.line)+(chk?'<span class="tag bad">'+esc(chk)+'</span>':'')+'</span></span></button>';
   });
   if(open)h+='</section>';
-  return h+'<div class="muted small center" style="margin:6px 0 90px">Tap a row to edit it · press and hold for more</div>';
+  if(sel)return h+selBar(P);
+  return h+'<div class="muted small center" style="margin:6px 0 90px">Tap a row to edit it · press and hold to select several</div>';
 }
 
 /* ---- Final Result ---- */
@@ -1922,12 +1939,14 @@ function vSettings(){
 /* ================= render ================= */
 function render(){
   closeMs();
+  if(sel&&(view!=='list'||!curP()))sel=null;
   if(isTop(view))$('#title').innerHTML=esc(TITLES[view])+'<span class="dot">.</span>';else $('#title').textContent=TITLES[view]||'';
   $('#back').classList.toggle('hide',isTop(view));
   $('#gear').classList.toggle('hide',view==='settings');
   document.querySelectorAll('#tabs .tab').forEach(b=>{const on=b.dataset.tab===view;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $('#view').innerHTML=({list:vList,result:vResult,codes:vCodes,projects:vProjects,settings:vSettings})[view]();
-  const fab=$('#fab'),want=(view==='list'&&!!curP())||view==='projects';
+  {const se=document.documentElement,on=!!sel;if(se.classList.contains('mk-sel')!==on)se.classList.toggle('mk-sel',on)}
+  const fab=$('#fab'),want=((view==='list'&&!!curP())||view==='projects')&&!sel;
   if(fab.hidden===want)fab.hidden=!want;
   fab.setAttribute('aria-label',view==='projects'?'New vehicle':'Add a code');
 }
@@ -2054,6 +2073,18 @@ function saveItem(next){
   }
   draft=null;closeModal();render();toast('Saved');
 }
+/* ---- multi-select ---- */
+let sel=null;
+(function hk(){if(!window.MK){setTimeout(hk,300);return}const ob=MK.back;MK.back=function(){if(sel&&!document.querySelector('#modal.show,.mk-ddpop')){selExit();return true}return ob?ob.apply(this,arguments):false}})();
+function selBar(P){
+  const n=sel.size,all=P.items.length&&P.items.every(x=>sel.has(x.id));
+  return '<div style="height:170px"></div><div id="selbar" role="toolbar" aria-label="Selected codes"><div class="sb-top"><button class="sb-x" data-a="selexit" aria-label="Cancel selection">✕</button><b>'+n+' selected</b><button class="link" data-a="selall">'+(all?'Clear all':'Select all')+'</button></div>'+
+    '<div class="sb-acts"><button data-a="selline"'+(n?'':' disabled')+'><span>Production line</span></button><button data-a="selnoline"'+(n?'':' disabled')+'><span>Remove line</span></button><button class="del" data-a="seldel"'+(n?'':' disabled')+'><span>Delete</span></button>'+(n===1?'<button data-a="selmore"><span>More…</span></button>':'')+'</div></div>';
+}
+function selStart(id){sel=new Set(id?[id]:[]);render()}
+function selExit(){if(!sel)return;sel=null;render()}
+function selToggle(id){if(!sel)return;if(sel.has(id))sel.delete(id);else sel.add(id);if(!sel.size){selExit();return}const y=scrollY;render();scrollTo(0,y)}
+function selApply(fn,msg){const P=curP();if(!P||!sel||!sel.size)return;const n=sel.size;fn(P,sel);sel=null;save();const y=scrollY;render();scrollTo(0,y);toast(msg.replace('#',n+' code'+(n===1?'':'s')))}
 function itemMenu(id){
   const P=curP(),it=P&&P.items.find(x=>x.id===id);if(!it)return;
   openModal('<h3>'+esc(it.code||'Code')+' · Sheet '+esc(it.sheet||'—')+'</h3><div class="menu">'+
@@ -2151,7 +2182,14 @@ document.addEventListener('click',ev=>{
     case 'openproj':S.cur=id;save();if($('#modal').classList.contains('show'))closeModal();switchTab('list');break;
     case 'dupproj':{const p=S.projects.find(x=>x.id===id);if(!p)break;const c=JSON.parse(JSON.stringify(p));c.id=uid();c.model=p.model+' (copy)';c.items.forEach(x=>x.id=uid());S.projects.push(c);save();closeModal();render();toast('Copied');break}
     case 'delproj':{const p=S.projects.find(x=>x.id===id);ask('Delete '+(p?p.model:'this vehicle')+' and its whole group list?','Delete').then(ok=>{if(!ok)return;S.projects=S.projects.filter(x=>x.id!==id);if(S.cur===id)S.cur=(S.projects[0]||{}).id||'';save();render();toast('Deleted')});break}
-    case 'edititem':{const it=P&&P.items.find(x=>x.id===id);if(it){closeModal();itemForm(newDraft(Object.assign({},it,{autoCode:false,sheetTouched:true,_ref:it})))}break}
+    case 'selexit':selExit();break;
+    case 'selmore':if(sel&&sel.size===1){const iid=[...sel][0];sel=null;render();itemMenu(iid)}break;
+    case 'selall':{const P2=curP();if(P2&&sel){const all=P2.items.every(x=>sel.has(x.id));sel=new Set(all?[]:P2.items.map(x=>x.id));if(!sel.size){selExit();break}const y=scrollY;render();scrollTo(0,y)}break}
+    case 'selgrp':{const P2=curP();if(P2&&sel){const its=P2.items.filter(x=>x.m===t.dataset.m),all=its.every(x=>sel.has(x.id));its.forEach(x=>all?sel.delete(x.id):sel.add(x.id));if(!sel.size){selExit();break}const y=scrollY;render();scrollTo(0,y)}break}
+    case 'selline':if(sel&&sel.size&&window.MK&&MK.popList)MK.popList({btn:t,title:'Production line for '+sel.size+' code'+(sel.size===1?'':'s'),items:LINES.map(l=>({v:l[0],label:l[1]})),onPick:v=>{const nm=(LINES.find(l=>l[0]===v)||[])[1]||v;selApply((P2,S2)=>P2.items.forEach(x=>{if(S2.has(x.id))x.line=v}),'# set to '+nm)}});break;
+    case 'selnoline':selApply((P2,S2)=>P2.items.forEach(x=>{if(S2.has(x.id))x.line=''}),'Line removed from #');break;
+    case 'seldel':if(sel&&sel.size){const n=sel.size;ask('Delete '+n+' selected code'+(n===1?'':'s')+'?','Delete').then(ok=>{if(ok)selApply((P2,S2)=>{P2.items=P2.items.filter(x=>!S2.has(x.id))},'Deleted #')})}break;
+    case 'edititem':if(sel){selToggle(id);break}{const it=P&&P.items.find(x=>x.id===id);if(it){closeModal();itemForm(newDraft(Object.assign({},it,{autoCode:false,sheetTouched:true,_ref:it})))}break}
     case 'nextsheet':{const it=P&&P.items.find(x=>x.id===id);if(it){closeModal();const d=newDraft({m:it.m,s:it.s,code:it.code,line:it.line,desc:it.s===FREE?'':it.desc,autoCode:false});d.sheet=nextSheet(P,it.code);itemForm(d)}break}
     case 'dupitem':{const it=P&&P.items.find(x=>x.id===id);if(it){closeModal();const d=newDraft(Object.assign({},it,{id:'',autoCode:false}));d.sheet=nextSheet(P,it.code);itemForm(d)}break}
     case 'moveitem':{const i=P.items.findIndex(x=>x.id===id),j=i+(+t.dataset.d);if(i<0||j<0||j>=P.items.length){toast('Cannot move further');break}const x=P.items[i];P.items[i]=P.items[j];P.items[j]=x;save();closeModal();render();break}
@@ -2206,7 +2244,7 @@ document.addEventListener('change',ev=>{
     const r=ev.target.closest('.row.it[data-id],.pcard[data-id]');if(!r)return;
     x=ev.clientX;y=ev.clientY;
     tm=setTimeout(()=>{tm=null;fired=true;try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}try{window.MKN&&MKN.haptic&&MKN.haptic('long')}catch(e){}
-      if(r.classList.contains('pcard'))projMenu(r.dataset.id);else itemMenu(r.dataset.id)},500);
+      if(r.classList.contains('pcard'))projMenu(r.dataset.id);else if(sel)selToggle(r.dataset.id);else selStart(r.dataset.id)},500);
   },{passive:true});
   document.addEventListener('pointermove',ev=>{if(tm&&Math.hypot(ev.clientX-x,ev.clientY-y)>10)cancel()},{passive:true});
   document.addEventListener('pointerup',cancel,{passive:true});
@@ -2427,7 +2465,7 @@ screens:{
    {en:'Type the <b>Sheet</b> (010, 020 ...) and, if you want, choose the <b>Production line</b>.',ar:''},
    {en:'Tap <b>Save</b>, or <b>Save &amp; add next sheet</b> to add sheet 020 of the same code straight away.',ar:''}],
   tips:[{en:'A code that does not belong to any group: choose <b>Other – not classified</b> and write a description.',ar:''},
-   {en:'Press and hold a row to add the next sheet, duplicate, move or delete it.',ar:''}]},
+   {en:'Press and hold a row to start selecting. Tap more rows (or <b>Select all</b> on a group), then choose <b>Production line</b>, <b>Remove line</b> or <b>Delete</b>. With one row selected, <b>More…</b> adds the next sheet, duplicates or moves it.',ar:''}]},
  result:{t:{en:'Final Result',ar:'Final Result'},
   d:{en:'Only the rows that have a code, with Group, Sub-group, Code, Sheet and the Project / Borrowed label.',ar:''},
   s:[{en:'<b>By production line</b> groups the codes under Framing, Sheeting, Finishing and CKD (codes with no line come last).',ar:''},
@@ -2441,7 +2479,7 @@ screens:{
 },
 cats:{},
 faq:[
- {c:'list',q:{en:'How do I add several sheets of the same code?',ar:''},k:'sheet next 010 020',s:[{en:'Add the code with sheet 010 and tap <b>Save &amp; add next sheet</b>.',ar:''},{en:'Or press and hold the row and choose <b>Add next sheet of this code</b>.',ar:''}]},
+ {c:'list',q:{en:'How do I add several sheets of the same code?',ar:''},k:'sheet next 010 020',s:[{en:'Add the code with sheet 010 and tap <b>Save &amp; add next sheet</b>.',ar:''},{en:'Or press and hold the row, tap <b>More…</b> and choose <b>Add next sheet of this code</b>.',ar:''}]},
  {c:'list',q:{en:'What does Borrowed mean?',ar:''},k:'borrowed project label',a:{en:'A code that starts with the project code (e.g. 6H) is marked Project in green. A code that starts with another vehicle code (e.g. 3C) is marked Borrowed in orange.',ar:''}},
  {c:'result',q:{en:'How do I group the result by production line?',ar:''},k:'framing sheeting finishing ckd line',s:[{en:'Choose a production line for the codes when you add or edit them.',ar:''},{en:'In Final Result tap <b>By production line</b>.',ar:''}]}
 ]};

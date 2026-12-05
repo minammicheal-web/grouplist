@@ -235,6 +235,14 @@ body.selon main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .tag.ln-framing{background:#dbe7fb;color:#0d3b8c}.tag.ln-sheeting{background:#ede5fd;color:#6d28d9}.tag.ln-finishing{background:#d5f2ee;color:#0f766e}.tag.ln-ckd{background:#fef3c7;color:#92400e}.tag.ln-none{background:var(--line);color:var(--muted)}
 :root[data-theme=dark] .tag.ln-framing{background:#16305c;color:#8db8ff}:root[data-theme=dark] .tag.ln-sheeting{background:#2e1f52;color:#c4b5fd}:root[data-theme=dark] .tag.ln-finishing{background:#0f3a35;color:#5eead4}:root[data-theme=dark] .tag.ln-ckd{background:#3a2d0b;color:#fbbf24}
 .fchk{display:flex;flex-wrap:wrap;gap:6px;min-height:28px;margin:2px 0 4px}
+.gadd{position:relative;overflow:hidden;border:0;background:var(--soft);color:var(--accent);border-radius:999px;min-height:36px;padding:0 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex:none}
+.gh{gap:10px}
+.bhd{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 6px}
+.blist{border:1px solid var(--line);border-radius:16px;max-height:44vh;overflow:auto;overscroll-behavior:contain}
+.brow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--line);margin:0;cursor:pointer;font-weight:400}
+.brow:first-child{border-top:0}.brow.l2{padding-inline-start:30px}
+.brow span{flex:1;min-width:0}.brow b{display:block;font-size:15px;font-weight:600;color:var(--text)}.brow small{display:block;font:12px ui-monospace,Consolas,monospace;color:var(--muted);margin-top:2px}
+.brow input{flex:none;margin:0}
 .flbl{font-size:13px;font-weight:600;color:var(--muted);margin:14px 2px 8px}.lchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.lchips button{position:relative;overflow:hidden;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;min-height:40px;padding:0 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.lchips button.on{background:var(--accent);color:var(--on-accent);border-color:transparent}
 .seg button[disabled]{opacity:.45}
 .vsw{display:flex;gap:6px;margin:0 0 12px}.vsw button{border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;min-height:34px;padding:0 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.vsw button.on{background:var(--soft);color:var(--accent);border-color:transparent}
@@ -1651,8 +1659,8 @@ function checkOf(it,P){
   return '';
 }
 function nextSheet(P,code,skip){
-  let mx=0;P.items.forEach(x=>{if(x!==skip&&x.code===code){const n=parseInt(x.sheet,10);if(n>mx)mx=n}});
-  return pad3(mx?Math.ceil((mx+1)/10)*10:10);
+  let mx=-1;P.items.forEach(x=>{if(x!==skip&&x.code===code){const n=parseInt(x.sheet,10);if(!isNaN(n)&&n>mx)mx=n}});
+  return pad3(mx<0?0:Math.floor(mx/10)*10+10);
 }
 const subLabel=it=>it.s===FREE?(it.desc||'Free item'):((subOf(it.m,it.s)||{}).n||'?');
 const subCode=it=>it.s===FREE?'':'XX'+it.s;
@@ -1666,7 +1674,7 @@ function openModal(h){
   sh.innerHTML=h;if(!was)m.classList.add('show');
   if(was&&!calm()&&sh.animate)sh.animate([{opacity:.5,transform:'scale(.985)'},{opacity:1,transform:'none'}],{duration:170,easing:'ease-out'});
 }
-function closeModal(){closeMs();$('#modal').classList.remove('show');$('#sheet').innerHTML='';draft=null;if(resolver){const r=resolver;resolver=null;r(false)}}
+function closeModal(){closeMs();bulk=null;$('#modal').classList.remove('show');$('#sheet').innerHTML='';draft=null;if(resolver){const r=resolver;resolver=null;r(false)}}
 function ask(msg,ok){return new Promise(res=>{
   openModal('<h3>'+esc(msg)+'</h3><div class="btns"><button class="btn ghost" data-a="ask-no">Cancel</button><button class="btn danger" data-a="ask-yes">'+esc(ok||'Confirm')+'</button></div>');
   resolver=res;
@@ -1688,6 +1696,7 @@ function openMs(box){
 }
 function applySelect(id,v){
   switch(id){
+    case 'b-m':if(bulk){bulk.m=v;bulk.sel={}}bulkForm(v);break;
     case 'theme':S.settings.theme=v;applyTheme();save();render();break;
     case 'f-m':if(draft){readForm();if(draft.m!==v){draft.m=v;draft.s=v===OT?FREE:'';if(draft.autoCode)draft.code=''}rerenderForm()}break;
     case 'f-s':if(draft){readForm();draft.s=v;const P=curP();if(v!==FREE&&P&&(!draft.code||draft.autoCode)){draft.code=String(P.code||'XX').toUpperCase()+v;draft.autoCode=true}if(!draft.sheetTouched&&P)draft.sheet=nextSheet(P,draft.code,draft._ref);rerenderForm()}break;
@@ -1737,7 +1746,7 @@ function vList(){
     if(it.m!==lastM){
       if(open)h+='</section>';
       const m=mainOf(it.m);
-      h+='<section class="card grp"><div class="gh"><div><b>'+esc(m.n)+'</b><small>'+(it.m===OT?'No group code':'XX'+esc(it.m)+'0000000000')+'</small></div></div>';
+      h+='<section class="card grp" data-m="'+esc(it.m)+'"><div class="gh"><div><b>'+esc(m.n)+'</b><small>'+(it.m===OT?'No group code':'XX'+esc(it.m)+'0000000000')+'</small></div><button class="gadd" data-a="'+(it.m===OT?'freeitem':'bulkadd')+'" data-m="'+esc(it.m)+'" aria-label="Add to this group">+ Add</button></div>';
       open=true;lastM=it.m;lastS=null;
     }
     const same=it.s===lastS&&it.s!==FREE;lastS=it.s;
@@ -1946,7 +1955,7 @@ function saveProj(id){
 /* ================= code form ================= */
 function newDraft(base){
   const P=curP();
-  return Object.assign({id:'',m:'',s:'',code:'',sheet:'010',line:'',desc:'',rev:'',rem:'',autoCode:true,sheetTouched:false},base||{});
+  return Object.assign({id:'',m:'',s:'',code:'',sheet:'000',line:'',desc:'',rev:'',rem:'',autoCode:true,sheetTouched:false},base||{});
 }
 function itemForm(d){
   draft=d;const P=curP();
@@ -1962,9 +1971,41 @@ function itemForm(d){
     '<label>Description'+(d.m===OT?' (required)':'')+'<input id="f-desc" maxlength="80" value="'+esc(d.desc)+'"></label>'+
     '<div class="two"><label>Rev.<input id="f-rev" maxlength="6" value="'+esc(d.rev)+'"></label><label>Remarks<input id="f-rem" maxlength="80" value="'+esc(d.rem)+'"></label></div>'+
     '<div class="btns"><button class="btn ghost" data-a="close">Cancel</button><button class="btn" data-a="saveitem">Save</button></div>'+
-    '<div class="btns"><button class="btn ghost" data-a="saveitem" data-next="1">Save &amp; add next sheet</button></div>'+
+    '<div class="btns"><button class="btn ghost" data-a="saveitem" data-next="sheet">Save &amp; next sheet</button><button class="btn ghost" data-a="saveitem" data-next="group">Save &amp; another in this group</button></div>'+
     (d.id?'<div class="btns"><button class="btn danger" data-a="delitem">Delete</button></div>':''));
   formChk();
+}
+let bulk=null;
+function bulkForm(m){
+  const P=curP();if(!P)return;
+  if(!bulk||bulk.m!==m)bulk={m:m||'',sel:bulk&&bulk.m===m?bulk.sel:{},line:bulk?bulk.line:''};
+  const mo=MAINS.map(x=>[x.c,x.n+'  ·  XX'+x.c+'0000000000']).concat([[OT,'Other – not classified  ·  no group']]);
+  let h='<h3>Add sub-groups</h3><div class="muted small" style="margin:-4px 2px 12px">Choose the main group once, then tick every sub-group you will work on.</div>'+msel('b-m','Main group',mo,bulk.m,'Choose the main group');
+  if(bulk.m===OT){
+    h+='<div class="muted small" style="margin:12px 2px">Codes with no group are added one at a time with a description.</div><div class="btns"><button class="btn" data-a="freeitem">Add a free item</button></div>';
+  }else if(bulk.m){
+    const subs=SUBS.filter(x=>x.m===bulk.m),have={};P.items.forEach(x=>{if(x.m===bulk.m)have[x.s]=(have[x.s]||0)+1});
+    const n=Object.keys(bulk.sel).filter(k=>bulk.sel[k]).length;
+    h+='<div class="bhd"><span class="flbl" style="margin:0">'+subs.length+' sub-groups</span><button class="link" data-a="bselall">'+(n===subs.length?'Clear all':'Select all')+'</button></div><div class="blist">'+
+      subs.map(x=>'<label class="brow'+(x.l===2?' l2':'')+'"><input type="checkbox" data-bs="'+x.c+'"'+(bulk.sel[x.c]?' checked':'')+'><span><b>'+esc(x.n)+'</b><small>XX'+esc(x.c)+(have[x.c]?' · already in the list':'')+'</small></span></label>').join('')+'</div>'+
+      '<div class="flbl">Production line for all (optional)</div><div class="lchips" data-bl="1">'+[['','None']].concat(LINES).map(l=>'<button data-a="bline" data-v="'+l[0]+'" class="'+((bulk.line||'')===l[0]?'on':'')+'">'+l[1]+'</button>').join('')+'</div>'+
+      '<div class="muted small" style="margin:8px 2px 0">Each one gets the code '+esc(P.code)+'… and sheet 000. Tap a row in the list later to change its code or sheet.</div>'+
+      '<div class="btns"><button class="btn ghost" data-a="close">Cancel</button><button class="btn" data-a="badd"'+(n?'':' disabled')+'>Add '+(n?n+' ':'')+'sub-group'+(n===1?'':'s')+'</button></div>';
+  }
+  h+='<div style="margin-top:10px;text-align:center"><button class="link" data-a="oneitem">Add one code by hand instead</button></div>';
+  const keep=$('#sheet').scrollTop,was=$('#modal').classList.contains('show')&&$('.blist');
+  openModal(h);if(was)$('#sheet').scrollTop=keep;
+}
+function bulkAdd(){
+  const P=curP();if(!P||!bulk)return;
+  const picks=SUBS.filter(x=>x.m===bulk.m&&bulk.sel[x.c]);let n=0;
+  picks.forEach(x=>{
+    const code=String(P.code||'XX').toUpperCase()+x.c;
+    const it={id:uid(),m:bulk.m,s:x.c,code:code,sheet:nextSheet(P,code),line:bulk.line||'',desc:'',rev:'',rem:''};
+    P.items.splice(placeIndex(P,it),0,it);n++;
+  });
+  const m=bulk.m;bulk=null;save();closeModal();render();toast('Added '+n+' sub-group'+(n===1?'':'s'));
+  const g=document.querySelector('.grp[data-m="'+m+'"]');if(g)g.scrollIntoView({block:'start',behavior:'smooth'});
 }
 function rerenderForm(){const y=$('#sheet').scrollTop;itemForm(draft);$('#sheet').scrollTop=y}
 function readForm(){
@@ -1999,6 +2040,9 @@ function saveItem(next){
   let it=d.id?P.items.find(x=>x.id===d.id):null;
   if(it)Object.assign(it,rec);else{it=Object.assign({id:uid()},rec);P.items.splice(placeIndex(P,it),0,it)}
   save();
+  if(next==='group'){
+    const nd=newDraft({m:it.m,s:it.m===OT?FREE:'',line:it.line});closeModal();render();itemForm(nd);toast('Saved — pick the next sub-group');return;
+  }
   if(next){
     const nd=newDraft({m:it.m,s:it.s,code:it.code,line:it.line,desc:it.s===FREE?'':it.desc,autoCode:false,_ref:null});
     nd.sheet=nextSheet(P,it.code);closeModal();render();itemForm(nd);toast('Saved — now sheet '+nd.sheet);return;
@@ -2085,8 +2129,8 @@ if(darkMQ&&darkMQ.addEventListener)darkMQ.addEventListener('change',applyTheme);
 document.addEventListener('click',ev=>{
   const g=ev.target.closest('[data-go]');if(g){if($('#modal').classList.contains('show'))closeModal();go(g.dataset.go);return}
   if(ev.target.closest('#back')){view=isTop(prevView)?prevView:'list';render();window.scrollTo(0,0);return}
-  if(ev.target.closest('#fab')){if(view==='projects')projForm(null);else if(curP())itemForm(newDraft());return}
-  if(ev.target.id==='modal'){closeModal();return}
+  if(ev.target.closest('#fab')){if(view==='projects')projForm(null);else if(curP()){bulk=null;bulkForm('')}return}
+  if(ev.target.id==='modal'){bulk=null;closeModal();return}
   const t=ev.target.closest('[data-a]');if(!t)return;
   const a=t.dataset.a,id=t.dataset.id,P=curP();
   switch(a){
@@ -2106,7 +2150,13 @@ document.addEventListener('click',ev=>{
     case 'dupitem':{const it=P&&P.items.find(x=>x.id===id);if(it){closeModal();const d=newDraft(Object.assign({},it,{id:'',autoCode:false}));d.sheet=nextSheet(P,it.code);itemForm(d)}break}
     case 'moveitem':{const i=P.items.findIndex(x=>x.id===id),j=i+(+t.dataset.d);if(i<0||j<0||j>=P.items.length){toast('Cannot move further');break}const x=P.items[i];P.items[i]=P.items[j];P.items[j]=x;save();closeModal();render();break}
     case 'delitem':{const iid=id||(draft&&draft.id);if(!iid)break;const it=P.items.find(x=>x.id===iid);ask('Delete '+(it?it.code+' sheet '+(it.sheet||''):'this code')+'?','Delete').then(ok=>{if(!ok)return;P.items=P.items.filter(x=>x.id!==iid);save();render();toast('Deleted')});break}
-    case 'saveitem':saveItem(!!t.dataset.next);break;
+    case 'saveitem':saveItem(t.dataset.next||'');break;
+    case 'bulkadd':bulk=null;bulkForm(t.dataset.m);break;
+    case 'bselall':if(bulk){const subs=SUBS.filter(x=>x.m===bulk.m),all=subs.every(x=>bulk.sel[x.c]);bulk.sel={};if(!all)subs.forEach(x=>bulk.sel[x.c]=true);bulkForm(bulk.m)}break;
+    case 'bline':if(bulk){bulk.line=t.dataset.v;t.parentNode.querySelectorAll('button').forEach(b=>{const on=b===t;if(b.classList.contains('on')!==on)b.classList.toggle('on',on)})}break;
+    case 'badd':if(!t.disabled)bulkAdd();break;
+    case 'freeitem':bulk=null;closeModal();itemForm(newDraft({m:OT,s:FREE,autoCode:false}));break;
+    case 'oneitem':{const m=bulk&&bulk.m;bulk=null;closeModal();itemForm(newDraft(m?{m:m,s:m===OT?FREE:''}:{}));break}
     case 'fline':if(draft){draft.line=t.dataset.v;t.parentNode.querySelectorAll('button').forEach(b=>{const on=b===t;if(b.classList.contains('on')!==on)b.classList.toggle('on',on)})}break;
     case 'rview':S.settings.rview=t.dataset.v;save();render();break;
     case 'rmode':if(t.disabled)break;S.settings.mode=t.dataset.m;save();render();break;
@@ -2137,6 +2187,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{
   const t=ev.target;
+  if(t.dataset.bs!==undefined&&bulk){bulk.sel[t.dataset.bs]=t.checked;const n=Object.keys(bulk.sel).filter(k=>bulk.sel[k]).length,b=$('[data-a=badd]');if(b){b.disabled=!n;b.textContent='Add '+(n?n+' ':'')+'sub-group'+(n===1?'':'s')}return}
   if(t.id==='impfile'){const f=t.files&&t.files[0];if(f){const r=new FileReader();r.onload=()=>{const a=$('#imp');if(a)a.value=String(r.result||'');doImport()};r.readAsText(f)}t.value='';return}
   if(t.id==='f-code'&&draft&&curP()&&!draft.sheetTouched){draft.sheet=nextSheet(curP(),draft.code,draft._ref);const s=$('#f-sheet');if(s)s.value=draft.sheet;formChk()}
 });
@@ -2364,7 +2415,7 @@ window.MKHELP={
 screens:{
  list:{t:{en:'Group List',ar:'Group List'},
   d:{en:'The group list of the open vehicle: every main group, sub-group, code and sheet you added, in the order you entered them.',ar:'The group list of the open vehicle.'},
-  s:[{en:'Tap the round <b>+</b> button.',ar:''},{en:'Pick the <b>Main group</b>, then the <b>Sub-group</b> (only the sub-groups under that group are listed). Each one shows its example code.',ar:''},
+  s:[{en:'Tap the round <b>+</b> button, or <b>+ Add</b> on a group card.',ar:''},{en:'Pick the <b>Main group</b> once, then tick every sub-group you will work on and tap <b>Add</b>. Each one gets the project code and sheet 000.',ar:''},{en:'Tap a row to change its code or sheet.',ar:''},
    {en:'The code is filled in from the project code; change it if you borrow the part from another vehicle (e.g. 3C...).',ar:''},
    {en:'Type the <b>Sheet</b> (010, 020 ...) and, if you want, choose the <b>Production line</b>.',ar:''},
    {en:'Tap <b>Save</b>, or <b>Save &amp; add next sheet</b> to add sheet 020 of the same code straight away.',ar:''}],

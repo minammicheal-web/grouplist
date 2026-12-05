@@ -228,6 +228,7 @@ body.selon main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .it-c{font:700 15px ui-monospace,Consolas,monospace;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .it-c em{font:500 13px system-ui,sans-serif;font-style:normal;color:var(--muted)}
 .it-t{display:flex;flex-wrap:wrap;gap:6px}
+.tag.cs{background:#ede4f7;color:#5b2c83}:root[data-theme=dark] .tag.cs{background:#3a2552;color:#d8b9ff}
 .tag.src.own,.tag.okk{background:var(--ok-soft);color:var(--ok)}
 .tag.src.bor{background:#fde7d6;color:#b4530a}
 :root[data-theme=dark] .tag.src.bor{background:#3a2412;color:#fdba74}
@@ -1651,8 +1652,8 @@ function srcOf(code,P){
 }
 function checkOf(it,P){
   if(!it.code)return 'No code yet';
-  if(it.code.length!==14)return 'Code should be 14 characters';
-  if(P.items.some(x=>x!==it&&x.id!==it.id&&x.code===it.code&&(x.sheet||'')===(it.sheet||'')))return 'Duplicate code + sheet';
+  if(it.code.length<13||it.code.length>15)return 'Code should be 14 characters';
+  if(P.items.some(x=>x!==it&&x.id!==it.id&&x.code===it.code&&(x.cs||'')===(it.cs||'')&&(x.sheet||'')===(it.sheet||'')))return 'Duplicate code + case + sheet';
   if(it.s===FREE)return it.desc?'':'Add a description';
   const s=subOf(it.m,it.s);if(!s)return 'Choose a sub-group';
   if(it.code.substr(2,s.p.length)!==s.p)return 'Code does not match the sub-group (..'+s.p+'..)';
@@ -1753,7 +1754,7 @@ function vList(){
     const chk=checkOf(it,P);
     h+='<button class="row it'+(same?' cont':'')+'" data-a="edititem" data-id="'+it.id+'">'+
       '<span class="it-l">'+(same?'<span class="it-s muted">↳ same sub-group</span>':'<span class="it-s">'+esc(subLabel(it))+'<small>'+esc(subCode(it))+'</small></span>')+
-      '<span class="it-c">'+esc(it.code||'—')+'<em>Sheet '+esc(it.sheet||'—')+'</em></span>'+
+      '<span class="it-c">'+esc(it.code||'—')+'<em>Sheet '+esc(it.sheet||'—')+'</em></span>'+(it.cs?'<span class="tag cs">Case: '+esc(it.cs)+'</span>':'')+
       '<span class="it-t">'+srcTag(it.code,P)+lineTag(it.line)+(chk?'<span class="tag bad">'+esc(chk)+'</span>':'')+'</span></span></button>';
   });
   if(open)h+='</section>';
@@ -1778,8 +1779,7 @@ function resultRows(P,mode){
     sec.items.forEach(it=>{
       const newM=it.m!==lm,newS=newM||it.s!==ls||it.s===FREE;
       rows.push({sec:sec,first:first,line:first?sec.name:'',newM:newM,
-        g:newM?mainOf(it.m).n:'',gc:newM?(it.m===OT?'':'XX'+it.m+'0000000000'):'',
-        s:newS?subLabel(it):'',sc:newS?subCode(it):'',code:it.code,sheet:it.sheet||'',src:srcOf(it.code,P),it:it});
+        g:newM?mainOf(it.m).n:'',s:newS?(it.s===FREE?(it.desc||'Free item'):subLabel(it)):'',code:it.code,cs:it.cs||'',sheet:it.sheet||'',src:srcOf(it.code,P),it:it});
       lm=it.m;ls=it.s;first=false;
     });
   });
@@ -1797,13 +1797,13 @@ function vResult(){
   h+='<div class="vsw"><button data-a="rview" data-v="cards" class="'+(rv==='cards'?'on':'')+'">Cards</button><button data-a="rview" data-v="table" class="'+(rv==='table'?'on':'')+'">Table</button></div>';
   if(rv==='cards'){h+=resultCards(P,mode)+'</section>'}else{
   const L=mode==='line';
-    h+='<div class="tbw"><table class="res"><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Code</th><th>Sheet</th><th>Label</th></tr></thead><tbody>';
+    h+='<div class="tbw"><table class="res"><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Code</th><th>Case</th><th>Sheet</th><th>Label</th></tr></thead><tbody>';
     rows.forEach(r=>{
       const cls=(L&&r.first?'nsec ':'')+(r.newM?'nm':'');
       h+='<tr class="'+cls+'">'+(L?'<td class="lc">'+(r.line?'<span class="tag ln ln-'+(r.sec.line||'none')+'">'+esc(r.line)+'</span>':'')+'</td>':'')+
-        '<td class="cd">'+(r.g?esc(r.g)+(r.gc?'<small>'+esc(r.gc)+'</small>':''):'')+'</td>'+
-        '<td class="cd">'+(r.s?esc(r.s)+(r.sc?'<small>'+esc(r.sc)+'</small>':''):'')+'</td>'+
-        '<td class="code '+(r.src?r.src[0]:'')+'">'+esc(r.code)+'</td><td class="sh">'+esc(r.sheet)+'</td>'+
+        '<td class="cd">'+esc(r.g)+'</td>'+
+        '<td class="cd">'+esc(r.s)+'</td>'+
+        '<td class="code '+(r.src?r.src[0]:'')+'">'+esc(r.code)+'</td><td>'+(r.cs?'<span class="tag cs">'+esc(r.cs)+'</span>':'')+'</td><td class="sh">'+esc(r.sheet)+'</td>'+
         '<td>'+(r.src?'<span class="tag src '+r.src[0]+'">'+esc(r.src[1])+'</span>':'')+'</td></tr>';
     });
     h+='</tbody></table></div></section>';
@@ -1817,10 +1817,10 @@ function resultCards(P,mode){
     if(sec.line!==null)h+='<div class="rsec"><span class="tag ln ln-'+(sec.line||'none')+'">'+esc(sec.name)+'</span><small>'+sec.items.length+' code'+(sec.items.length===1?'':'s')+'</small></div>';
     let lm=null,ls=null;
     sec.items.forEach(it=>{
-      if(it.m!==lm){h+='<div class="rg"><b>'+esc(mainOf(it.m).n)+'</b><small>'+(it.m===OT?'No group code':'XX'+esc(it.m)+'0000000000')+'</small></div>';lm=it.m;ls=null}
-      if(it.s!==ls||it.s===FREE){h+='<div class="rs"><span>'+esc(subLabel(it))+'</span><small>'+esc(subCode(it))+'</small></div>';ls=it.s}
+      if(it.m!==lm){h+='<div class="rg"><b>'+esc(mainOf(it.m).n)+'</b></div>';lm=it.m;ls=null}
+      if(it.s!==ls||it.s===FREE){h+='<div class="rs"><span>'+esc(it.s===FREE?(it.desc||'Free item'):subLabel(it))+'</span></div>';ls=it.s}
       const sc=srcOf(it.code,P);
-      h+='<div class="rc"><span class="code '+(sc?sc[0]:'')+'">'+esc(it.code)+'</span><span class="sh">Sheet '+esc(it.sheet||'—')+'</span>'+(sc?'<span class="tag src '+sc[0]+'">'+esc(sc[1])+'</span>':'')+'</div>';
+      h+='<div class="rc"><span class="code '+(sc?sc[0]:'')+'">'+esc(it.code)+'</span><span class="sh">Sheet '+esc(it.sheet||'—')+'</span>'+(it.cs?'<span class="tag cs">Case: '+esc(it.cs)+'</span>':'')+(sc?'<span class="tag src '+sc[0]+'">'+esc(sc[1])+'</span>':'')+'</div>';
     });
   });
   return h;
@@ -1829,14 +1829,14 @@ const csvCell=v=>{v=String(v==null?'':v);return /[",\n\r]/.test(v)?'"'+v.replace
 function resultCsv(P,mode){
   const L=mode==='line',rows=resultRows(P,mode);
   const lines=[['Vehicle Model',P.model||''],['Project Code',P.code||''],['View',L?'By production line':'Entry order'],[]];
-  lines.push((L?['Line']:[]).concat(['Group','Group Code','Sub-group','Sub-group Code','Code','Sheet','Label']));
-  rows.forEach(r=>lines.push((L?[r.line]:[]).concat([r.g,r.gc,r.s,r.sc,r.code,r.sheet?'="'+r.sheet+'"':'',r.src?r.src[1]:''])));
+  lines.push((L?['Line']:[]).concat(['Group','Sub-group','Code','Case','Sheet','Label']));
+  rows.forEach(r=>lines.push((L?[r.line]:[]).concat([r.g,r.s,r.code,r.cs,r.sheet?'="'+r.sheet+'"':'',r.src?r.src[1]:''])));
   return lines.map(l=>l.map(csvCell).join(',')).join('\r\n');
 }
 function resultHtml(P,mode){
   const L=mode==='line',rows=resultRows(P,mode);
-  let t='<table><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Code</th><th>Sheet</th><th>Label</th></tr></thead><tbody>';
-  rows.forEach(r=>{t+='<tr class="'+(L&&r.first?'ns ':'')+(r.newM?'nm':'')+'">'+(L?'<td><b>'+esc(r.line)+'</b></td>':'')+'<td>'+esc(r.g)+(r.gc?'<br><small>'+esc(r.gc)+'</small>':'')+'</td><td>'+esc(r.s)+(r.sc?'<br><small>'+esc(r.sc)+'</small>':'')+'</td><td class="c '+(r.src?r.src[0]:'')+'">'+esc(r.code)+'</td><td>'+esc(r.sheet)+'</td><td class="'+(r.src?r.src[0]:'')+'">'+(r.src?esc(r.src[1]):'')+'</td></tr>'});
+  let t='<table><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Code</th><th>Case</th><th>Sheet</th><th>Label</th></tr></thead><tbody>';
+  rows.forEach(r=>{t+='<tr class="'+(L&&r.first?'ns ':'')+(r.newM?'nm':'')+'">'+(L?'<td><b>'+esc(r.line)+'</b></td>':'')+'<td>'+esc(r.g)+'</td><td>'+esc(r.s)+'</td><td class="c '+(r.src?r.src[0]:'')+'">'+esc(r.code)+'</td><td>'+esc(r.cs)+'</td><td>'+esc(r.sheet)+'</td><td class="'+(r.src?r.src[0]:'')+'">'+(r.src?esc(r.src[1]):'')+'</td></tr>'});
   t+='</tbody></table>';
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Group List '+esc(P.model||'')+'</title><style>body{font:12px Arial,sans-serif;color:#0a1a33;margin:24px}h1{font-size:20px;margin:0 0 4px}.m{color:#55647c;margin-bottom:14px}table{border-collapse:collapse;width:100%}th{background:#0d3b8c;color:#fff;text-align:left;padding:6px}td{border:1px solid #d5dce8;padding:5px 6px;vertical-align:top}small{color:#55647c;font-family:monospace}.c{font-family:monospace;font-weight:bold}td.own{background:#dcfce7;color:#15803d}td.bor{background:#fde7d6;color:#b4530a}tr.ns td{border-top:3px solid #0d3b8c}tr.nm td{border-top-width:2px}</style></head><body><h1>Group List – Final Result</h1><div class="m">'+esc(P.model||'')+' · Project code '+esc(P.code||'')+' · '+(L?'By production line':'Entry order')+' · '+new Date().toLocaleDateString('en-GB')+'</div>'+t+'</body></html>';
 }
@@ -1963,9 +1963,11 @@ function itemForm(d){
   const so=d.m===OT?[[FREE,'Free item (no group / sub-group)']]:SUBS.filter(s=>s.m===d.m).map(s=>[s.c,(s.l===2?'• ':'')+s.n+'  ·  XX'+s.c]);
   openModal('<h3>'+(d.id?'Edit code':'Add a code')+'</h3>'+
     '<div id="f-sel">'+msel('f-m','Main group',mo,d.m,'Choose the main group')+msel('f-s','Sub-group',so,d.s,d.m?'Choose the sub-group':'Choose the main group first')+'</div>'+
-    '<div class="two"><label>Code<input id="f-code" class="mono" maxlength="14" autocapitalize="characters" autocomplete="off" spellcheck="false" value="'+esc(d.code)+'"></label>'+
+    '<div class="two"><label>Code<input id="f-code" class="mono" maxlength="15" autocapitalize="characters" autocomplete="off" spellcheck="false" value="'+esc(d.code)+'"></label>'+
     '<label>Sheet<input id="f-sheet" class="mono" maxlength="4" inputmode="numeric" value="'+esc(d.sheet)+'"></label></div>'+
     '<div id="f-chk" class="fchk"></div>'+
+    '<label>Case (optional)<input id="f-cs" maxlength="40" placeholder="e.g. AC Sutrak" value="'+esc(d.cs||'')+'"></label>'+
+    '<div class="muted small" style="margin:2px 4px 12px">Only when one code has several versions, e.g. ..A for AC Sutrak and ..B for Cling.</div>'+
     '<div class="flbl">Production line (optional)</div>'+
     '<div class="lchips">'+[['','None']].concat(LINES).map(l=>'<button data-a="fline" data-v="'+l[0]+'" class="'+((d.line||'')===l[0]?'on':'')+'">'+l[1]+'</button>').join('')+'</div>'+
     '<label>Description'+(d.m===OT?' (required)':'')+'<input id="f-desc" maxlength="80" value="'+esc(d.desc)+'"></label>'+
@@ -2011,12 +2013,12 @@ function rerenderForm(){const y=$('#sheet').scrollTop;itemForm(draft);$('#sheet'
 function readForm(){
   if(!draft)return;
   const v=id=>{const e=$('#'+id);return e?e.value.trim():''};
-  draft.code=v('f-code').toUpperCase().replace(/\s+/g,'');draft.sheet=v('f-sheet');draft.desc=v('f-desc');draft.rev=v('f-rev');draft.rem=v('f-rem');
+  draft.code=v('f-code').toUpperCase().replace(/\s+/g,'');draft.sheet=v('f-sheet');draft.desc=v('f-desc');draft.cs=v('f-cs');draft.rev=v('f-rev');draft.rem=v('f-rem');
 }
 function formChk(){
   const box=$('#f-chk');if(!box||!draft)return;const P=curP();
   const tmp=Object.assign({},draft);
-  tmp.code=($('#f-code')||{}).value?$('#f-code').value.trim().toUpperCase():'';tmp.sheet=($('#f-sheet')||{}).value||'';tmp.desc=($('#f-desc')||{}).value||'';
+  tmp.code=($('#f-code')||{}).value?$('#f-code').value.trim().toUpperCase():'';tmp.sheet=($('#f-sheet')||{}).value||'';tmp.desc=($('#f-desc')||{}).value||'';tmp.cs=(($('#f-cs')||{}).value||'').trim();
   const c=tmp.code?checkOf(Object.assign(tmp,{id:draft.id||'__new'}),P):'';
   box.innerHTML=(tmp.code?srcTag(tmp.code,P):'')+(c?'<span class="tag bad">'+esc(c)+'</span>':(tmp.code?'<span class="tag okk">OK</span>':''));
 }
@@ -2034,9 +2036,9 @@ function saveItem(next){
   if(!d.code){toast('Write the code');return}
   if(d.s===FREE&&!d.desc){toast('Write a description for this code');return}
   if(d.sheet&&/^\d{1,3}$/.test(d.sheet))d.sheet=pad3(d.sheet);
-  const dup=P.items.find(x=>x.id!==d.id&&x.code===d.code&&(x.sheet||'')===(d.sheet||''));
+  const dup=P.items.find(x=>x.id!==d.id&&x.code===d.code&&(x.cs||'')===(d.cs||'')&&(x.sheet||'')===(d.sheet||''));
   if(dup){toast('This code already has sheet '+(d.sheet||'(blank)'));return}
-  const rec={m:d.m,s:d.s,code:d.code,sheet:d.sheet,line:d.line||'',desc:d.desc,rev:d.rev,rem:d.rem};
+  const rec={m:d.m,s:d.s,code:d.code,cs:d.cs||'',sheet:d.sheet,line:d.line||'',desc:d.desc,rev:d.rev,rem:d.rem};
   let it=d.id?P.items.find(x=>x.id===d.id):null;
   if(it)Object.assign(it,rec);else{it=Object.assign({id:uid()},rec);P.items.splice(placeIndex(P,it),0,it)}
   save();
@@ -2044,7 +2046,7 @@ function saveItem(next){
     const nd=newDraft({m:it.m,s:it.m===OT?FREE:'',line:it.line});closeModal();render();itemForm(nd);toast('Saved — pick the next sub-group');return;
   }
   if(next){
-    const nd=newDraft({m:it.m,s:it.s,code:it.code,line:it.line,desc:it.s===FREE?'':it.desc,autoCode:false,_ref:null});
+    const nd=newDraft({m:it.m,s:it.s,code:it.code,cs:it.cs,line:it.line,desc:it.s===FREE?'':it.desc,autoCode:false,_ref:null});
     nd.sheet=nextSheet(P,it.code);closeModal();render();itemForm(nd);toast('Saved — now sheet '+nd.sheet);return;
   }
   draft=null;closeModal();render();toast('Saved');
@@ -2180,6 +2182,7 @@ document.addEventListener('input',ev=>{
   if(t.id==='f-code'){draft.autoCode=false;const p=t.selectionStart,u=t.value.toUpperCase();if(u!==t.value){t.value=u;try{t.setSelectionRange(p,p)}catch(e){}}draft.code=u.trim()}
   if(t.id==='f-sheet'){draft.sheetTouched=true;draft.sheet=t.value.trim()}
   if(t.id==='f-desc')draft.desc=t.value.trim();
+  if(t.id==='f-cs')draft.cs=t.value.trim();
   if(t.id==='f-rev')draft.rev=t.value.trim();
   if(t.id==='f-rem')draft.rem=t.value.trim();
   if(t.id==='p-code'){const u=t.value.toUpperCase();if(u!==t.value)t.value=u}
@@ -2415,7 +2418,7 @@ window.MKHELP={
 screens:{
  list:{t:{en:'Group List',ar:'Group List'},
   d:{en:'The group list of the open vehicle: every main group, sub-group, code and sheet you added, in the order you entered them.',ar:'The group list of the open vehicle.'},
-  s:[{en:'Tap the round <b>+</b> button, or <b>+ Add</b> on a group card.',ar:''},{en:'Pick the <b>Main group</b> once, then tick every sub-group you will work on and tap <b>Add</b>. Each one gets the project code and sheet 000.',ar:''},{en:'Tap a row to change its code or sheet.',ar:''},
+  s:[{en:'Tap the round <b>+</b> button, or <b>+ Add</b> on a group card.',ar:''},{en:'Pick the <b>Main group</b> once, then tick every sub-group you will work on and tap <b>Add</b>. Each one gets the project code and sheet 000.',ar:''},{en:'Tap a row to change its code or sheet. If one code has several versions (e.g. ..A for AC Sutrak, ..B for Cling), write it in <b>Case</b>.',ar:''},
    {en:'The code is filled in from the project code; change it if you borrow the part from another vehicle (e.g. 3C...).',ar:''},
    {en:'Type the <b>Sheet</b> (010, 020 ...) and, if you want, choose the <b>Production line</b>.',ar:''},
    {en:'Tap <b>Save</b>, or <b>Save &amp; add next sheet</b> to add sheet 020 of the same code straight away.',ar:''}],

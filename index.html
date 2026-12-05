@@ -1630,7 +1630,7 @@ function defaults(){return {projects:[],cur:'',settings:{theme:'auto',mode:'line
 function load(){
   let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){raw=mem}
   const d=defaults();if(!raw)return d;
-  try{const p=JSON.parse(raw);if(Array.isArray(p.projects))d.projects=p.projects;if(p.cur)d.cur=p.cur;if(p.settings)Object.assign(d.settings,p.settings)}catch(e){}
+  try{const p=JSON.parse(raw);if(Array.isArray(p.projects)){d.projects=p.projects;d.projects.forEach(P=>{if(!P.type)P.type='Body';(P.items||[]).forEach(x=>{if(x.code&&x.code.length===14&&x.code[12]==='0')x.code=x.code.slice(0,12)+x.code[13]})})}if(p.cur)d.cur=p.cur;if(p.settings)Object.assign(d.settings,p.settings)}catch(e){}
   return d;
 }
 let S=load();
@@ -1652,7 +1652,7 @@ function srcOf(code,P){
 }
 function checkOf(it,P){
   if(!it.code)return 'No code yet';
-  if(it.code.length<13||it.code.length>15)return 'Code should be 14 characters';
+  if(it.code.length!==13)return 'Code should be 13 characters';
   if(P.items.some(x=>x!==it&&x.id!==it.id&&x.code===it.code&&(x.cs||'')===(it.cs||'')&&(x.sheet||'')===(it.sheet||'')))return 'Duplicate code + case + sheet';
   if(it.s===FREE)return it.desc?'':'Add a description';
   const s=subOf(it.m,it.s);if(!s)return 'Choose a sub-group';
@@ -1664,7 +1664,8 @@ function nextSheet(P,code,skip){
   return pad3(mx<0?0:Math.floor(mx/10)*10+10);
 }
 const subLabel=it=>it.s===FREE?(it.desc||'Free item'):((subOf(it.m,it.s)||{}).n||'?');
-const subCode=it=>it.s===FREE?'':'XX'+it.s;
+const X11=c=>String(c||'').slice(0,11),MZ='000000000';
+const subCode=it=>it.s===FREE?'':'XX'+X11(it.s);
 
 /* ================= UI basics ================= */
 let view='list',prevView='list',toastT,resolver=null,draft=null,exportData={};
@@ -1697,10 +1698,11 @@ function openMs(box){
 }
 function applySelect(id,v){
   switch(id){
+    case 'p-t':{const e=document.querySelector('.ms[data-ms=p-t]');if(e){e.dataset.cur=v;e.querySelector('.ms-v').textContent=v}break}
     case 'b-m':if(bulk){bulk.m=v;bulk.sel={}}bulkForm(v);break;
     case 'theme':S.settings.theme=v;applyTheme();save();render();break;
     case 'f-m':if(draft){readForm();if(draft.m!==v){draft.m=v;draft.s=v===OT?FREE:'';if(draft.autoCode)draft.code=''}rerenderForm()}break;
-    case 'f-s':if(draft){readForm();draft.s=v;const P=curP();if(v!==FREE&&P&&(!draft.code||draft.autoCode)){draft.code=String(P.code||'XX').toUpperCase()+v;draft.autoCode=true}if(!draft.sheetTouched&&P)draft.sheet=nextSheet(P,draft.code,draft._ref);rerenderForm()}break;
+    case 'f-s':if(draft){readForm();draft.s=v;const P=curP();if(v!==FREE&&P&&(!draft.code||draft.autoCode)){draft.code=String(P.code||'XX').toUpperCase()+X11(v);draft.autoCode=true}if(!draft.sheetTouched&&P)draft.sheet=nextSheet(P,draft.code,draft._ref);rerenderForm()}break;
   }
 }
 
@@ -1747,7 +1749,7 @@ function vList(){
     if(it.m!==lastM){
       if(open)h+='</section>';
       const m=mainOf(it.m);
-      h+='<section class="card grp" data-m="'+esc(it.m)+'"><div class="gh"><div><b>'+esc(m.n)+'</b><small>'+(it.m===OT?'No group code':'XX'+esc(it.m)+'0000000000')+'</small></div><button class="gadd" data-a="'+(it.m===OT?'freeitem':'bulkadd')+'" data-m="'+esc(it.m)+'" aria-label="Add to this group">+ Add</button></div>';
+      h+='<section class="card grp" data-m="'+esc(it.m)+'"><div class="gh"><div><b>'+esc(m.n)+'</b><small>'+(it.m===OT?'No group code':'XX'+esc(it.m)+MZ)+'</small></div><button class="gadd" data-a="'+(it.m===OT?'freeitem':'bulkadd')+'" data-m="'+esc(it.m)+'" aria-label="Add to this group">+ Add</button></div>';
       open=true;lastM=it.m;lastS=null;
     }
     const same=it.s===lastS&&it.s!==FREE;lastS=it.s;
@@ -1791,7 +1793,7 @@ function vResult(){
   let h='<div class="seg rseg"><button data-a="rmode" data-m="line" class="'+(mode==='line'?'on':'')+'"'+(any?'':' disabled')+'>By production line</button><button data-a="rmode" data-m="entry" class="'+(mode==='entry'?'on':'')+'">Entry order</button></div>';
   if(!any)h+='<div class="muted small" style="margin:-4px 4px 12px">No production line was chosen for any code, so the list is shown in the order you entered it.</div>';
   const rows=resultRows(P,mode);
-  h+='<section class="card"><div class="rh"><div><div class="muted small">'+esc(P.model||'')+' · Project '+esc(P.code||'')+'</div><b>'+rows.length+' code'+(rows.length===1?'':'s')+'</b></div></div>';
+  h+='<section class="card"><div class="rh"><div><div class="muted small">'+esc(P.model||'')+' · Project '+esc(P.code||'')+' · '+esc(listName(P))+'</div><b>'+rows.length+' code'+(rows.length===1?'':'s')+'</b></div></div>';
   if(!rows.length){return h+'<div class="muted small" style="padding:8px 0">Nothing yet. Only rows that have a code appear here.</div></section>'}
   const L=mode==='line',rv=S.settings.rview==='table'?'table':'cards';
   h+='<div class="vsw"><button data-a="rview" data-v="cards" class="'+(rv==='cards'?'on':'')+'">Cards</button><button data-a="rview" data-v="table" class="'+(rv==='table'?'on':'')+'">Table</button></div>';
@@ -1828,7 +1830,7 @@ function resultCards(P,mode){
 const csvCell=v=>{v=String(v==null?'':v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function resultCsv(P,mode){
   const L=mode==='line',rows=resultRows(P,mode);
-  const lines=[['Vehicle Model',P.model||''],['Project Code',P.code||''],['View',L?'By production line':'Entry order'],[]];
+  const lines=[['Vehicle Model',P.model||''],['Project Code',P.code||''],['Group List',listName(P)],['View',L?'By production line':'Entry order'],[]];
   lines.push((L?['Line']:[]).concat(['Group','Sub-group','Code','Case','Sheet','Label']));
   rows.forEach(r=>lines.push((L?[r.line]:[]).concat([r.g,r.s,r.code,r.cs,r.sheet?'="'+r.sheet+'"':'',r.src?r.src[1]:''])));
   return lines.map(l=>l.map(csvCell).join(',')).join('\r\n');
@@ -1838,7 +1840,7 @@ function resultHtml(P,mode){
   let t='<table><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Code</th><th>Case</th><th>Sheet</th><th>Label</th></tr></thead><tbody>';
   rows.forEach(r=>{t+='<tr class="'+(L&&r.first?'ns ':'')+(r.newM?'nm':'')+'">'+(L?'<td><b>'+esc(r.line)+'</b></td>':'')+'<td>'+esc(r.g)+'</td><td>'+esc(r.s)+'</td><td class="c '+(r.src?r.src[0]:'')+'">'+esc(r.code)+'</td><td>'+esc(r.cs)+'</td><td>'+esc(r.sheet)+'</td><td class="'+(r.src?r.src[0]:'')+'">'+(r.src?esc(r.src[1]):'')+'</td></tr>'});
   t+='</tbody></table>';
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Group List '+esc(P.model||'')+'</title><style>body{font:12px Arial,sans-serif;color:#0a1a33;margin:24px}h1{font-size:20px;margin:0 0 4px}.m{color:#55647c;margin-bottom:14px}table{border-collapse:collapse;width:100%}th{background:#0d3b8c;color:#fff;text-align:left;padding:6px}td{border:1px solid #d5dce8;padding:5px 6px;vertical-align:top}small{color:#55647c;font-family:monospace}.c{font-family:monospace;font-weight:bold}td.own{background:#dcfce7;color:#15803d}td.bor{background:#fde7d6;color:#b4530a}tr.ns td{border-top:3px solid #0d3b8c}tr.nm td{border-top-width:2px}</style></head><body><h1>Group List – Final Result</h1><div class="m">'+esc(P.model||'')+' · Project code '+esc(P.code||'')+' · '+(L?'By production line':'Entry order')+' · '+new Date().toLocaleDateString('en-GB')+'</div>'+t+'</body></html>';
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Group List '+esc(P.model||'')+'</title><style>body{font:12px Arial,sans-serif;color:#0a1a33;margin:24px}h1{font-size:20px;margin:0 0 4px}.m{color:#55647c;margin-bottom:14px}table{border-collapse:collapse;width:100%}th{background:#0d3b8c;color:#fff;text-align:left;padding:6px}td{border:1px solid #d5dce8;padding:5px 6px;vertical-align:top}small{color:#55647c;font-family:monospace}.c{font-family:monospace;font-weight:bold}td.own{background:#dcfce7;color:#15803d}td.bor{background:#fde7d6;color:#b4530a}tr.ns td{border-top:3px solid #0d3b8c}tr.nm td{border-top-width:2px}</style></head><body><h1>'+esc(listName(P))+' – Final Result</h1><div class="m">'+esc(P.model||'')+' · Project code '+esc(P.code||'')+' · '+(L?'By production line':'Entry order')+' · '+new Date().toLocaleDateString('en-GB')+'</div>'+t+'</body></html>';
 }
 
 /* ---- Codes library ---- */
@@ -1846,10 +1848,10 @@ let codeQ='';
 function codesList(){
   const q=codeQ.trim().toLowerCase();let h='',n=0;
   MAINS.forEach(m=>{
-    const subs=SUBS.filter(s=>s.m===m.c&&(!q||s.n.toLowerCase().includes(q)||('xx'+s.c).includes(q)||m.n.toLowerCase().includes(q)));
+    const subs=SUBS.filter(s=>s.m===m.c&&(!q||s.n.toLowerCase().includes(q)||('xx'+X11(s.c)).includes(q)||m.n.toLowerCase().includes(q)));
     if(q&&!subs.length)return;n++;
-    h+='<details class="card cgrp"'+(q?' open':'')+'><summary><span><b>'+esc(m.n)+'</b><small>XX'+esc(m.c)+'0000000000</small></span><span class="tag mute">'+subs.length+'</span></summary>'+
-      subs.map(s=>'<div class="crow'+(s.l===2?' l2':'')+'"><span>'+esc(s.n)+'</span><code>XX'+esc(s.c)+'</code></div>').join('')+'</details>';
+    h+='<details class="card cgrp"'+(q?' open':'')+'><summary><span><b>'+esc(m.n)+'</b><small>XX'+esc(m.c)+MZ+'</small></span><span class="tag mute">'+subs.length+'</span></summary>'+
+      subs.map(s=>'<div class="crow'+(s.l===2?' l2':'')+'"><span>'+esc(s.n)+'</span><code>XX'+esc(X11(s.c))+'</code></div>').join('')+'</details>';
   });
   return n?h:'<div class="empty"><b>No match</b></div>';
 }
@@ -1936,6 +1938,7 @@ function projForm(id){
   openModal('<h3>'+(p?'Edit vehicle':'New vehicle')+'</h3>'+
     '<label>Vehicle model<input id="p-model" maxlength="40" placeholder="e.g. MCV 600" value="'+esc(p?p.model:'')+'"></label>'+
     '<div class="two"><label>Project code<input id="p-code" maxlength="2" autocapitalize="characters" placeholder="e.g. 6H" value="'+esc(p?p.code:'')+'"></label><label>Rev.<input id="p-rev" maxlength="6" value="'+esc(p?p.rev||'':'A')+'"></label></div>'+
+    msel('p-t','Group list',[['Body','Body'],['Mechanical','Mechanical'],['Electrical','Electrical']],p?p.type||'Body':'Body')+
     '<label>Prepared by<input id="p-by" maxlength="40" value="'+esc(p?p.by||'':'')+'"></label>'+
     '<div class="muted small">The project code is the first 2 characters of every code that belongs to this vehicle. Codes starting with anything else are marked “Borrowed”.</div>'+
     '<div class="btns"><button class="btn ghost" data-a="close">Cancel</button><button class="btn" data-a="saveproj" data-id="'+esc(id||'')+'">Save</button></div>');
@@ -1946,7 +1949,7 @@ function saveProj(id){
   if(code.length!==2){toast('Project code must be 2 characters');return}
   let p=id?S.projects.find(x=>x.id===id):null;
   if(!p){p={id:uid(),items:[],created:Date.now()};S.projects.push(p)}
-  p.model=model;p.code=code;p.rev=$('#p-rev').value.trim();p.by=$('#p-by').value.trim();
+  p.model=model;p.code=code;p.type=($('.ms[data-ms=p-t]')||{dataset:{}}).dataset.cur||'Body';p.rev=$('#p-rev').value.trim();p.by=$('#p-by').value.trim();
   S.cur=p.id;save();draft=null;closeModal();
   if(view==='projects'&&!id)switchTab('list');else render();
   toast('Saved');
@@ -1959,15 +1962,15 @@ function newDraft(base){
 }
 function itemForm(d){
   draft=d;const P=curP();
-  const mo=MAINS.map(m=>[m.c,m.n+'  ·  XX'+m.c+'0000000000']).concat([[OT,'Other – not classified  ·  no group']]);
-  const so=d.m===OT?[[FREE,'Free item (no group / sub-group)']]:SUBS.filter(s=>s.m===d.m).map(s=>[s.c,(s.l===2?'• ':'')+s.n+'  ·  XX'+s.c]);
+  const mo=MAINS.map(m=>[m.c,m.n+'  ·  XX'+m.c+MZ]).concat([[OT,'Other – not classified  ·  no group']]);
+  const so=d.m===OT?[[FREE,'Free item (no group / sub-group)']]:SUBS.filter(s=>s.m===d.m).map(s=>[s.c,(s.l===2?'• ':'')+s.n+'  ·  XX'+X11(s.c)]);
   openModal('<h3>'+(d.id?'Edit code':'Add a code')+'</h3>'+
     '<div id="f-sel">'+msel('f-m','Main group',mo,d.m,'Choose the main group')+msel('f-s','Sub-group',so,d.s,d.m?'Choose the sub-group':'Choose the main group first')+'</div>'+
-    '<div class="two"><label>Code<input id="f-code" class="mono" maxlength="15" autocapitalize="characters" autocomplete="off" spellcheck="false" value="'+esc(d.code)+'"></label>'+
+    '<div class="two"><label>Code<input id="f-code" class="mono" maxlength="13" autocapitalize="characters" autocomplete="off" spellcheck="false" value="'+esc(d.code)+'"></label>'+
     '<label>Sheet<input id="f-sheet" class="mono" maxlength="4" inputmode="numeric" value="'+esc(d.sheet)+'"></label></div>'+
     '<div id="f-chk" class="fchk"></div>'+
     '<label>Case (optional)<input id="f-cs" maxlength="40" placeholder="e.g. AC Sutrak" value="'+esc(d.cs||'')+'"></label>'+
-    '<div class="muted small" style="margin:2px 4px 12px">Only when one code has several versions, e.g. ..A for AC Sutrak and ..B for Cling.</div>'+
+    '<div class="muted small" style="margin:2px 4px 12px">Only when one code has several versions, e.g. 6H5101000000A for AC Sutrak and 6H5101000000B for Cling.</div>'+
     '<div class="flbl">Production line (optional)</div>'+
     '<div class="lchips">'+[['','None']].concat(LINES).map(l=>'<button data-a="fline" data-v="'+l[0]+'" class="'+((d.line||'')===l[0]?'on':'')+'">'+l[1]+'</button>').join('')+'</div>'+
     '<label>Description'+(d.m===OT?' (required)':'')+'<input id="f-desc" maxlength="80" value="'+esc(d.desc)+'"></label>'+
@@ -1981,7 +1984,7 @@ let bulk=null;
 function bulkForm(m){
   const P=curP();if(!P)return;
   if(!bulk||bulk.m!==m)bulk={m:m||'',sel:bulk&&bulk.m===m?bulk.sel:{},line:bulk?bulk.line:''};
-  const mo=MAINS.map(x=>[x.c,x.n+'  ·  XX'+x.c+'0000000000']).concat([[OT,'Other – not classified  ·  no group']]);
+  const mo=MAINS.map(x=>[x.c,x.n+'  ·  XX'+x.c+MZ]).concat([[OT,'Other – not classified  ·  no group']]);
   let h='<h3>Add sub-groups</h3><div class="muted small" style="margin:-4px 2px 12px">Choose the main group once, then tick every sub-group you will work on.</div>'+msel('b-m','Main group',mo,bulk.m,'Choose the main group');
   if(bulk.m===OT){
     h+='<div class="muted small" style="margin:12px 2px">Codes with no group are added one at a time with a description.</div><div class="btns"><button class="btn" data-a="freeitem">Add a free item</button></div>';
@@ -1989,7 +1992,7 @@ function bulkForm(m){
     const subs=SUBS.filter(x=>x.m===bulk.m),have={};P.items.forEach(x=>{if(x.m===bulk.m)have[x.s]=(have[x.s]||0)+1});
     const n=Object.keys(bulk.sel).filter(k=>bulk.sel[k]).length;
     h+='<div class="bhd"><span class="flbl" style="margin:0">'+subs.length+' sub-groups</span><button class="link" data-a="bselall">'+(n===subs.length?'Clear all':'Select all')+'</button></div><div class="blist">'+
-      subs.map(x=>'<label class="brow'+(x.l===2?' l2':'')+'"><input type="checkbox" data-bs="'+x.c+'"'+(bulk.sel[x.c]?' checked':'')+'><span><b>'+esc(x.n)+'</b><small>XX'+esc(x.c)+(have[x.c]?' · already in the list':'')+'</small></span></label>').join('')+'</div>'+
+      subs.map(x=>'<label class="brow'+(x.l===2?' l2':'')+'"><input type="checkbox" data-bs="'+x.c+'"'+(bulk.sel[x.c]?' checked':'')+'><span><b>'+esc(x.n)+'</b><small>XX'+esc(X11(x.c))+(have[x.c]?' · already in the list':'')+'</small></span></label>').join('')+'</div>'+
       '<div class="flbl">Production line for all (optional)</div><div class="lchips" data-bl="1">'+[['','None']].concat(LINES).map(l=>'<button data-a="bline" data-v="'+l[0]+'" class="'+((bulk.line||'')===l[0]?'on':'')+'">'+l[1]+'</button>').join('')+'</div>'+
       '<div class="muted small" style="margin:8px 2px 0">Each one gets the code '+esc(P.code)+'… and sheet 000. Tap a row in the list later to change its code or sheet.</div>'+
       '<div class="btns"><button class="btn ghost" data-a="close">Cancel</button><button class="btn" data-a="badd"'+(n?'':' disabled')+'>Add '+(n?n+' ':'')+'sub-group'+(n===1?'':'s')+'</button></div>';
@@ -2002,7 +2005,7 @@ function bulkAdd(){
   const P=curP();if(!P||!bulk)return;
   const picks=SUBS.filter(x=>x.m===bulk.m&&bulk.sel[x.c]);let n=0;
   picks.forEach(x=>{
-    const code=String(P.code||'XX').toUpperCase()+x.c;
+    const code=String(P.code||'XX').toUpperCase()+X11(x.c);
     const it={id:uid(),m:bulk.m,s:x.c,code:code,sheet:nextSheet(P,code),line:bulk.line||'',desc:'',rev:'',rem:''};
     P.items.splice(placeIndex(P,it),0,it);n++;
   });
@@ -2088,7 +2091,8 @@ function download(){
     a.href=URL.createObjectURL(b);a.download=exportData.name;document.body.appendChild(a);a.click();
     setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Download started')}catch(e){toast('Download not available — use Copy')}
 }
-const fileName=(P,ext)=>('GroupList_'+(P.model||'vehicle')+'_'+(P.code||'')).replace(/[^A-Za-z0-9_-]+/g,'_')+'.'+ext;
+const listName=P=>(P.type||'Body')+' Group List';
+const fileName=(P,ext)=>(String(P.code||'XX').toUpperCase()+'00000000000 - '+listName(P)).replace(/[\\/:*?"<>|]+/g,'_')+'.'+ext;
 function exportCsv(){
   const P=curP();if(!P)return;const mode=S.settings.mode==='entry'||!hasLines(P)?'entry':'line';
   const text=resultCsv(P,mode),name=fileName(P,'csv');
@@ -2099,7 +2103,7 @@ function exportCsv(){
 }
 function printResult(){
   const P=curP();if(!P)return;const mode=S.settings.mode==='entry'||!hasLines(P)?'entry':'line';
-  const html=resultHtml(P,mode),title='Group List '+(P.model||'');
+  const html=resultHtml(P,mode),title=fileName(P,'pdf').replace(/\.pdf$/,'');
   if(window.Android&&typeof window.Android.printHtml==='function'){try{window.Android.printHtml(title,html);return}catch(e){}}
   const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0';document.body.appendChild(f);
   f.contentDocument.open();f.contentDocument.write(html);f.contentDocument.close();

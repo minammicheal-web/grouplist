@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new M3Update(this, web, "grouplist"), "M3U");
         web.addJavascriptInterface(new M3Feedback(this, web), "M3");
         web.addJavascriptInterface(new MKNative(this, web), "MKN");
+        web.addJavascriptInterface(new MKLang(this), "MKL");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -72,7 +73,7 @@ public class MainActivity extends Activity {
                 i.setType("*/*");
                 i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 try {
-                    startActivityForResult(Intent.createChooser(i, "Choose file"), PICK);
+                    startActivityForResult(Intent.createChooser(i, MKLang.L(MainActivity.this, "Choose file", "اختار ملف")), PICK);
                 } catch (Exception e) {
                     fileCallback = null;
                     return false;

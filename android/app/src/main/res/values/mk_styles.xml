@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="MKTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/mk_bg</item>
+    </style>
+    <color name="mk_bg">#F1F4F9</color>
+</resources>

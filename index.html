@@ -1820,15 +1820,15 @@ function vResult(){
   h+='<div class="vsw"><button data-a="rview" data-v="cards" class="'+(rv==='cards'?'on':'')+'">Cards</button><button data-a="rview" data-v="table" class="'+(rv==='table'?'on':'')+'">Table</button></div>';
   if(rv==='cards'){h+=resultCards(P,mode)+'</section>'}else{
   const L=mode==='line';
-    h+='<div class="tbw"><table class="res"><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Description</th><th>Code</th><th>Case</th><th>Sheet</th><th>Label</th></tr></thead><tbody>';
+    h+='<div class="tbw"><table class="res"><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Description</th><th>Code</th><th>Label</th><th>Sheet</th><th>Case</th></tr></thead><tbody>';
     rows.forEach(r=>{
       const cls=(L&&r.first?'nsec ':'')+(r.newM?'nm':'');
       h+='<tr class="'+cls+'">'+(L?'<td class="lc">'+(r.line?'<span class="tag ln ln-'+(r.sec.line||'none')+'">'+esc(r.line)+'</span>':'')+'</td>':'')+
         '<td class="cd">'+esc(r.g)+'</td>'+
         '<td class="cd">'+esc(r.s)+'</td>'+
         '<td class="ds'+(r.it.desc?'':' auto')+'">'+esc(r.d)+'</td>'+
-        '<td class="code '+(r.src?r.src[0]:'')+'">'+esc(r.code)+'</td><td>'+(r.cs?'<span class="tag cs">'+esc(r.cs)+'</span>':'')+'</td><td class="sh">'+esc(r.sheet)+'</td>'+
-        '<td>'+(r.src?'<span class="tag src '+r.src[0]+'">'+esc(r.src[1])+'</span>':'')+'</td></tr>';
+        '<td class="code '+(r.src?r.src[0]:'')+'">'+esc(r.code)+'</td><td>'+(r.src?'<span class="tag src '+r.src[0]+'">'+esc(r.src[1])+'</span>':'')+'</td><td class="sh">'+esc(r.sheet)+'</td>'+
+        '<td>'+(r.cs?'<span class="tag cs">'+esc(r.cs)+'</span>':'')+'</td></tr>';
     });
     h+='</tbody></table></div></section>';
   }
@@ -1853,14 +1853,14 @@ const csvCell=v=>{v=String(v==null?'':v);return /[",\n\r]/.test(v)?'"'+v.replace
 function resultCsv(P,mode){
   const L=mode==='line',rows=resultRows(P,mode);
   const lines=[['Vehicle Model',P.model||''],['Project Code',P.code||''],['Group List',listName(P)],['View',L?'By production line':'Entry order'],[]];
-  lines.push((L?['Line']:[]).concat(['Group','Sub-group','Description','Code','Case','Sheet','Label']));
-  rows.forEach(r=>lines.push((L?[r.line]:[]).concat([r.g,r.s,r.d,r.code,r.cs,r.sheet?'="'+r.sheet+'"':'',r.src?r.src[1]:''])));
+  lines.push((L?['Line']:[]).concat(['Group','Sub-group','Description','Code','Label','Sheet','Case']));
+  rows.forEach(r=>lines.push((L?[r.line]:[]).concat([r.g,r.s,r.d,r.code,r.src?r.src[1]:'',r.sheet?'="'+r.sheet+'"':'',r.cs])));
   return lines.map(l=>l.map(csvCell).join(',')).join('\r\n');
 }
 function resultHtml(P,mode){
   const L=mode==='line',rows=resultRows(P,mode);
-  let t='<table><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Description</th><th>Code</th><th>Case</th><th>Sheet</th><th>Label</th></tr></thead><tbody>';
-  rows.forEach(r=>{t+='<tr class="'+(L&&r.first?'ns ':'')+(r.newM?'nm':'')+'">'+(L?'<td><b>'+esc(r.line)+'</b></td>':'')+'<td>'+esc(r.g)+'</td><td>'+esc(r.s)+'</td><td>'+esc(r.d)+'</td><td class="c '+(r.src?r.src[0]:'')+'">'+esc(r.code)+'</td><td>'+esc(r.cs)+'</td><td>'+esc(r.sheet)+'</td><td class="'+(r.src?r.src[0]:'')+'">'+(r.src?esc(r.src[1]):'')+'</td></tr>'});
+  let t='<table><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Description</th><th>Code</th><th>Label</th><th>Sheet</th><th>Case</th></tr></thead><tbody>';
+  rows.forEach(r=>{t+='<tr class="'+(L&&r.first?'ns ':'')+(r.newM?'nm':'')+'">'+(L?'<td><b>'+esc(r.line)+'</b></td>':'')+'<td>'+esc(r.g)+'</td><td>'+esc(r.s)+'</td><td>'+esc(r.d)+'</td><td class="c '+(r.src?r.src[0]:'')+'">'+esc(r.code)+'</td><td class="'+(r.src?r.src[0]:'')+'">'+(r.src?esc(r.src[1]):'')+'</td><td>'+esc(r.sheet)+'</td><td>'+esc(r.cs)+'</td></tr>'});
   t+='</tbody></table>';
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Group List '+esc(P.model||'')+'</title><style>body{font:12px Arial,sans-serif;color:#0a1a33;margin:24px}h1{font-size:20px;margin:0 0 4px}.m{color:#55647c;margin-bottom:14px}table{border-collapse:collapse;width:100%}th{background:#0d3b8c;color:#fff;text-align:left;padding:6px}td{border:1px solid #d5dce8;padding:5px 6px;vertical-align:top}small{color:#55647c;font-family:monospace}.c{font-family:monospace;font-weight:bold}td.own{background:#dcfce7;color:#15803d}td.bor{background:#fde7d6;color:#b4530a}tr.ns td{border-top:3px solid #0d3b8c}tr.nm td{border-top-width:2px}</style></head><body><h1>'+esc(listName(P))+' – Final Result</h1><div class="m">'+esc(P.model||'')+' · Project code '+esc(P.code||'')+' · '+(L?'By production line':'Entry order')+' · '+new Date().toLocaleDateString('en-GB')+'</div>'+t+'</body></html>';
 }

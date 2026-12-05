@@ -1832,7 +1832,7 @@ function vResult(){
     });
     h+='</tbody></table></div></section>';
   }
-  h+='<div class="btns"><button class="btn" data-a="csv">Export to Excel (CSV)</button><button class="btn ghost" data-a="pdf">PDF / Print</button></div><div style="height:90px"></div>';
+  h+='<div class="btns"><button class="btn" data-a="csv">Export to Excel</button><button class="btn ghost" data-a="pdf">PDF / Print</button></div><div style="height:90px"></div>';
   return h;
 }
 function resultCards(P,mode){
@@ -1857,6 +1857,77 @@ function resultCsv(P,mode){
   rows.forEach(r=>lines.push((L?[r.line]:[]).concat([r.g,r.s,r.d,r.code,r.sheet?'="'+r.sheet+'"':'',r.cs,r.src?r.src[1]:''])));
   return lines.map(l=>l.map(csvCell).join(',')).join('\r\n');
 }
+
+/* ---- formatted Excel (.xlsx) of the Final Result, styled like the PDF ---- */
+const XE=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+let CRCT=null;
+function crc32(b){if(!CRCT){CRCT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRCT[n]=c}}
+  let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files){const te=new TextEncoder(),parts=[],cen=[];let off=0;
+  const u16=n=>[n&255,(n>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+  files.forEach(([name,txt])=>{const nb=te.encode(name),db=te.encode(txt),c=crc32(db);
+    const h=[].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(c),u32(db.length),u32(db.length),u16(nb.length),u16(0));
+    parts.push(new Uint8Array(h),nb,db);
+    cen.push([[].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(c),u32(db.length),u32(db.length),u16(nb.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(off)),nb]);
+    off+=h.length+nb.length+db.length});
+  let cl=0;const cp=[];cen.forEach(([h,nb])=>{cp.push(new Uint8Array(h),nb);cl+=h.length+nb.length});
+  const end=new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(cl),u32(off),u16(0)));
+  const all=parts.concat(cp,[end]),n=all.reduce((a,b)=>a+b.length,0),out=new Uint8Array(n);let p=0;all.forEach(b=>{out.set(b,p);p+=b.length});return out}
+function resultXlsx(P,mode){
+  const L=mode==='line',rows=resultRows(P,mode);
+  const cols=(L?[['Line',11]]:[]).concat([['Group',22],['Sub-group',22],['Description',22],['Code',17],['Sheet',7],['Case',18],['Label',16]]);
+  const N=cols.length,CL=i=>String.fromCharCode(65+i);
+  /* styles: 0 normal, 1 title, 2 subtitle, 3 header; then per border (thin / new line / new group) the kinds
+     plain, bold, code, code own, code borrowed, label own, label borrowed */
+  const K={plain:0,bold:1,code:2,cown:3,cbor:4,lown:5,lbor:6};
+  const xf=(k,b)=>4+b*7+k;
+  const kinds=[[1,0],[5,0],[5,0],[6,3],[7,4],[8,3],[9,4]];/* [font, fill] */
+  let xfs='<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+    '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+    '<xf numFmtId="49" fontId="4" fillId="2" borderId="4" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>';
+  for(let b=0;b<3;b++)kinds.forEach(([f,fl])=>{xfs+='<xf numFmtId="49" fontId="'+f+'" fillId="'+fl+'" borderId="'+(b+1)+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'});
+  const font=(sz,c,b)=>'<font>'+(b?'<b/>':'')+'<sz val="'+sz+'"/><color rgb="FF'+c+'"/><name val="Arial"/><family val="2"/></font>';
+  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>']
+    .concat(['0D3B8C','DCFCE7','FDE7D6'].map(c=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill></fill>'));
+  const th='<left style="thin"><color rgb="FFD5DCE8"/></left><right style="thin"><color rgb="FFD5DCE8"/></right>',bot='<bottom style="thin"><color rgb="FFD5DCE8"/></bottom><diagonal/>';
+  const borders=['<border><left/><right/><top/><bottom/><diagonal/></border>',
+    '<border>'+th+'<top style="thin"><color rgb="FFD5DCE8"/></top>'+bot+'</border>',
+    '<border>'+th+'<top style="medium"><color rgb="FF0D3B8C"/></top>'+bot+'</border>',
+    '<border>'+th+'<top style="thin"><color rgb="FF8FA3C4"/></top>'+bot+'</border>',
+    '<border><left style="thin"><color rgb="FF0D3B8C"/></left><right style="thin"><color rgb="FF0D3B8C"/></right><top style="thin"><color rgb="FF0D3B8C"/></top><bottom style="thin"><color rgb="FF0D3B8C"/></bottom><diagonal/></border>'];
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+    '<fonts count="10">'+font(10,'0A1A33')+font(10,'0A1A33')+font(16,'0A1A33',1)+font(9,'55647C')+font(10,'FFFFFF',1)+font(10,'0A1A33',1)+font(10,'15803D',1)+font(10,'B4530A',1)+font(10,'15803D')+font(10,'B4530A')+'</fonts>'+
+    '<fills count="5">'+fills.join('')+'</fills><borders count="5">'+borders.join('')+'</borders>'+
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="25">'+xfs+'</cellXfs>'+
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const cell=(r,c,v,st)=>'<c r="'+CL(c)+r+'" s="'+st+'"'+(v===''||v==null?'/>':' t="inlineStr"><is><t xml:space="preserve">'+XE(v)+'</t></is></c>');
+  const lines=(v,w)=>{const ws=String(v||'').split(/\s+/);let n=1,cur=0;const max=Math.max(4,w-1.5);ws.forEach(x=>{const l=x.length;if(!cur)cur=l;else if(cur+1+l<=max)cur+=1+l;else{n++;cur=l}while(cur>max){n++;cur-=max}});return n};
+  const sub=[P.model||'','Project code '+(P.code||''),L?'By production line':'Entry order',new Date().toLocaleDateString('en-GB')].filter(Boolean).join('  ·  ');
+  let x='<row r="1" ht="24" customHeight="1">'+cell(1,0,listName(P)+' – Final Result',1)+'</row><row r="2" ht="16" customHeight="1">'+cell(2,0,sub,2)+'</row>';
+  x+='<row r="4" ht="20" customHeight="1">'+cols.map((c,i)=>cell(4,i,c[0],3)).join('')+'</row>';
+  rows.forEach((r,j)=>{const R=5+j,b=L&&r.first&&j>0?1:(r.newM&&j>0?2:0),own=r.src&&r.src[0]==='own',bor=r.src&&r.src[0]==='bor';
+    const v=(L?[[r.line,K.bold]]:[]).concat([[r.g,K.plain],[r.s,K.plain],[r.d,K.plain],[r.code,own?K.cown:bor?K.cbor:K.code],[r.sheet,K.plain],[r.cs,K.plain],[r.src?r.src[1]:'',own?K.lown:bor?K.lbor:K.plain]]);
+    const h=Math.max.apply(null,v.map((a,i)=>lines(a[0],cols[i][1])));
+    x+='<row r="'+R+'" ht="'+(h*13+5)+'" customHeight="1">'+v.map((a,i)=>cell(R,i,a[0],xf(a[1],b))).join('')+'</row>'});
+  const last=4+rows.length;
+  const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+    '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+CL(N-1)+last+'"/>'+
+    '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>'+
+    '<sheetFormatPr defaultRowHeight="15"/><cols>'+cols.map((c,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+c[1]+'" customWidth="1"/>').join('')+'</cols>'+
+    '<sheetData>'+x+'</sheetData><printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'+
+    '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  const wb='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Final Result" sheetId="1" r:id="rId1"/></sheets>'+
+    '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\'Final Result\'!$4:$4</definedName></definedNames></workbook>';
+  return zipStore([
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml',wb],
+    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/worksheets/sheet1.xml',sheet],['xl/styles.xml',styles]]);
+}
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 function resultHtml(P,mode){
   const L=mode==='line',rows=resultRows(P,mode);
   let t='<table><thead><tr>'+(L?'<th>Line</th>':'')+'<th>Group</th><th>Sub-group</th><th>Description</th><th>Code</th><th>Sheet</th><th>Case</th><th>Label</th></tr></thead><tbody>';
@@ -2119,6 +2190,10 @@ function copyText(){
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>toast('Copied'),fb);else fb();
 }
 function download(){
+  if(exportData.bytes){const d=exportData;
+    if(window.Android&&typeof window.Android.saveB64==='function'){try{const r=Android.saveB64(d.name,b64(d.bytes),d.mime);toast(r?'Saved to '+r+' as '+d.name:'Could not save');return}catch(e){}}
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d.bytes],{type:d.mime}));a.download=d.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Download started')}catch(e){toast('Download not available')}
+    return}
   const bom=/csv/.test(exportData.mime)?'﻿':'';
   if(window.Android&&typeof window.Android.saveAs==='function'){
     try{const r=window.Android.saveAs(exportData.name,bom+exportData.text,exportData.mime);toast(r?'Saved to '+r+' as '+exportData.name:'Could not save — use Copy');return}catch(e){}
@@ -2131,11 +2206,10 @@ const listName=P=>(P.type||'Body')+' Group List';
 const fileName=(P,ext)=>(String(P.code||'XX').toUpperCase()+'00000000000 - '+listName(P)).replace(/[\\/:*?"<>|]+/g,'_')+'.'+ext;
 function exportCsv(){
   const P=curP();if(!P)return;const mode=S.settings.mode==='entry'||!hasLines(P)?'entry':'line';
-  const text=resultCsv(P,mode),name=fileName(P,'csv');
-  openModal('<h3>Export Final Result</h3><div class="muted small">A CSV file opens directly in Excel, with the same columns as the screen.</div><div class="btns col" style="margin-top:12px">'+
-    (window.Android&&Android.shareFile?'<button class="btn" data-a="csvshare">Share (WhatsApp, e-mail…)</button>':'')+
+  exportData={bytes:resultXlsx(P,mode),name:fileName(P,'xlsx'),mime:XMIME};
+  openModal('<h3>Export Final Result</h3><div class="muted small">An Excel file formatted like the PDF: title, coloured header, green project codes and orange borrowed codes.</div><div class="btns col" style="margin-top:12px">'+
+    (window.Android&&Android.shareB64?'<button class="btn" data-a="csvshare">Share (WhatsApp, e-mail…)</button>':'')+
     '<button class="btn ghost" data-a="csvsave">Save to Downloads</button></div><div class="btns"><button class="btn ghost" data-a="close">Close</button></div>');
-  exportData={text:text,name:name,mime:'text/csv'};
 }
 function printResult(){
   const P=curP();if(!P)return;const mode=S.settings.mode==='entry'||!hasLines(P)?'entry':'line';
@@ -2210,7 +2284,7 @@ document.addEventListener('click',ev=>{
     case 'rview':S.settings.rview=t.dataset.v;save();render();break;
     case 'rmode':if(t.disabled)break;S.settings.mode=t.dataset.m;save();render();break;
     case 'csv':exportCsv();break;
-    case 'csvshare':try{Android.shareFile(exportData.name,'﻿'+exportData.text,'text/csv')}catch(e){toast('Could not share')}break;
+    case 'csvshare':try{Android.shareB64(exportData.name,b64(exportData.bytes),exportData.mime)}catch(e){toast('Could not share')}break;
     case 'csvsave':download();break;
     case 'pdf':printResult();break;
     case 'backup':showExport('Backup',backupText(),'grouplist-backup.json','application/json');break;
@@ -2290,7 +2364,7 @@ function swLeave(e,dx,fn){const s=dx<0?-1:1;e.style.transition='transform .15s c
 /* ================= start ================= */
 buildTabs();applyTheme();
 if(!S.cur&&S.projects.length){S.cur=S.projects[0].id}
-window.__app={mk:{reload(){S=load();render()}},get:()=>S,set:o=>{S=o;save();render()},checkOf:checkOf,resultRows:resultRows,resultCsv:resultCsv};
+window.__app={mk:{reload(){S=load();render()}},get:()=>S,set:o=>{S=o;save();render()},checkOf:checkOf,resultRows:resultRows,resultCsv:resultCsv,resultXlsx:resultXlsx};
 window.__app.go=go;window.__app.view=()=>view;window.__app.isMore=()=>false;
 window.__app.screens=()=>{const V={list:vList,result:vResult,codes:vCodes,projects:vProjects,settings:vSettings};return Object.keys(V).map(k=>[k,TITLES[k],()=>{try{return V[k]()}catch(e){return ''}}])};
 render();
@@ -2475,7 +2549,7 @@ screens:{
   d:{en:'Only the rows that have a code, with Group, Sub-group, Code, Sheet and the Project / Borrowed label.',ar:''},
   s:[{en:'<b>By production line</b> groups the codes under Framing, Sheeting, Finishing and CKD (codes with no line come last).',ar:''},
    {en:'<b>Entry order</b> shows them exactly in the order you entered them.',ar:''},
-   {en:'Tap <b>Export to Excel (CSV)</b> to share or save the list, or <b>PDF / Print</b>.',ar:''}]},
+   {en:'Tap <b>Export to Excel</b> to share or save the list, or <b>PDF / Print</b>.',ar:''}]},
  codes:{t:{en:'Coding System',ar:'Coding System'},d:{en:'Every main group and sub-group of the engineering document coding system with its example code.',ar:''},
   s:[{en:'Search by name or by digits, e.g. Roof or 3401.',ar:''},{en:'Tap a main group to open its sub-groups.',ar:''}]},
  projects:{t:{en:'Vehicles',ar:'Vehicles'},d:{en:'Each vehicle (model and project code) has its own group list.',ar:''},

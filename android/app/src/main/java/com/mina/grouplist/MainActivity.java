@@ -287,9 +287,22 @@ public class MainActivity extends Activity {
         public String saveFile(String name, String text) { return saveAs(name, text, "application/json"); }
 
         @JavascriptInterface
-        public String saveAs(String name, String text, String mime) {
+        public String saveAs(String name, String text, String mime) { return saveBytes(name, text.getBytes(StandardCharsets.UTF_8), mime); }
+
+        /** Saves a binary file (an .xlsx) that the page sends as base64. */
+        @JavascriptInterface
+        public String saveB64(String name, String b64, String mime) {
+            try { return saveBytes(name, android.util.Base64.decode(b64, android.util.Base64.DEFAULT), mime); } catch (Exception e) { return ""; }
+        }
+
+        /** Shares a binary file (an .xlsx) that the page sends as base64. */
+        @JavascriptInterface
+        public void shareB64(String name, String b64, String mime) {
+            try { shareBytes(name, android.util.Base64.decode(b64, android.util.Base64.DEFAULT), mime); } catch (Exception ignored) { }
+        }
+
+        private String saveBytes(String name, byte[] bytes, String mime) {
             try {
-                byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues cv = new ContentValues();
                     cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
@@ -310,13 +323,15 @@ public class MainActivity extends Activity {
 
         /** Opens the Android share sheet with a text file (CSV) attached. */
         @JavascriptInterface
-        public void shareFile(String name0, String text, String mime) {
+        public void shareFile(String name0, String text, String mime) { shareBytes(name0, text.getBytes(StandardCharsets.UTF_8), mime); }
+
+        private void shareBytes(String name0, final byte[] bytes, final String mime) {
             final String name = name0.replaceAll("[^A-Za-z0-9_.-]", "_");
             runOnUiThread(() -> {
                 try {
                     File dir = ShareProvider.dir(MainActivity.this);
                     File f = new File(dir, name);
-                    try (FileOutputStream o = new FileOutputStream(f)) { o.write(text.getBytes(StandardCharsets.UTF_8)); }
+                    try (FileOutputStream o = new FileOutputStream(f)) { o.write(bytes); }
                     Uri u = Uri.parse("content://" + getPackageName() + ".files/share/" + Uri.encode(name));
                     Intent i = new Intent(Intent.ACTION_SEND);
                     i.setType(mime);
